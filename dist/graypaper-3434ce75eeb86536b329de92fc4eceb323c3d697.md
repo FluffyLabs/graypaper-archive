@@ -4,7 +4,7 @@ subtitle: "A Mostly-Coherent Trustless Supercomputer"
 author: "Dr. Gavin Wood"
 version: "0.8.0"
 date: "unknown"
-hash: "561d3c57d9e314ca71a6f85b6adbf1529d582885"
+hash: "3434ce75eeb86536b329de92fc4eceb323c3d697"
 ---
 
 We present a comprehensive and formal definition of JAM, a protocol combining elements of both *Polkadot* and *Ethereum*. In a single coherent model, JAM provides a global singleton permissionless object environment---much like the smart-contract environment pioneered by Ethereum---paired with secure sideband computation parallelized over a scalable node network, a proposition pioneered by Polkadot.
@@ -272,17 +272,21 @@ We define ${}^\text{T}\mathbf{x}$ as the transposition of the sequence-of-sequen
 
 We denote sequence subtraction with a slight modification of the set subtraction operator; specifically, some sequence $\mathbf{s}$ excepting the left-most element equal to $v$ would be denoted $\mathbf{s}\seqminusl\set{v}$.
 
-### 3.7.3 Boolean values
+### 3.7.3 Summation
+
+When summing over a sequence we indicate that duplicate items should be included (i.e. items should be implicitly distinguished by their location in the sequence) by using $\orderedin$ rather than $\in$. E.g. $\sum_{i \orderedin \sq{1, 1, 2}} i = 4$.
+
+### 3.7.4 Boolean values
 
 $\bitstring[s]$ denotes the set of Boolean strings of length $s$, thus $\bitstring[s] = \sequence[s]{\bool}$. When dealing with Boolean values we may assume an implicit equivalence mapping to a bit whereby $\top = 1$ and $\bot = 0$, thus $\bitstring[\Box] = \sequence[\Box]{\N_2}$. We use the function $\text{bits}(\blob) \in \bitstring$ to denote the sequence of bits, ordered with the most significant first, which represent the octet sequence $\blob$, thus $\text{bits}(\sq{160, 0}) = \sq{1, 0, 1, 0, 0, \dots}$.
 
 The unary-not operator applies to both boolean values and sequences of boolean values, thus $\neg \top = \bot$ and $\neg \sq{\top, \bot} = \sq{\bot, \top}$.
 
-### 3.7.4 Octets and Blobs
+### 3.7.5 Octets and Blobs
 
 $\blob$ denotes the set of octet strings ("blobs") of arbitrary length. As might be expected, $\blob[x]$ denotes the set of such sequences of length $x$. $\blob[\$]$ denotes the subset of $\blob$ which are [ascii]{.smallcaps}-encoded strings. Note that while an octet has an implicit and obvious bijective relationship with natural numbers less than 256, and we may implicitly coerce between octet form and natural number form, we do not treat them as exactly equivalent entities. In particular for the purpose of serialization, an octet is always serialized to itself, whereas a natural number may be serialized as a sequence of potentially several octets, depending on its magnitude and the encoding variant.
 
-### 3.7.5 Shuffling
+### 3.7.6 Shuffling
 
 We define the sequence-shuffle function $\fnfyshuffle$, originally introduced by [@fisheryates1938statistical], with an efficient in-place algorithm described by [@wikipedia2024fisheryates]. This accepts a sequence and some entropy and returns a sequence of the same length with the same elements but in an order determined by the entropy. The entropy may be provided as either an indefinite sequence of naturals or a hash. For a full definition see appendix [29](#sec:shuffle){reference-type="ref" reference="sec:shuffle"}.
 
@@ -709,7 +713,7 @@ The header must contain a valid seal and valid entropy source. These are two [vr
   \label{eq:ticketconditionfalse}
   \sealtickets' \in \sequence{\bskey} &\implies \abracegroup[\,]{
       &i = \H_\Nauthorbskey\,,\\
-      &\H_\Nsealsig \in \bssignature{\H_\Nauthorbskey}{\Xfallback \concat \entropy'_3}{\encodeunsignedheader{\H}}\,,\\
+      &\H_\Nsealsig \in \bssignature{\H_\Nauthorbskey}{\Xfallback \concat \entropy'_3 \concat \encode[4]{\H_\Ntimeslot}}{\encodeunsignedheader{\H}}\,,\\
       &\isticketed = 0
   }\\
   \label{eq:vrfsigcheck}
@@ -1019,7 +1023,7 @@ We may then define a third dependent term $\saNminbalance$, the minimum, or *thr
       2\cdot\len{\,\mathbf{a}_\saNrequests\,} + \len{\,\mathbf{a}_\saNstorage\,} \\
     \mathbf{a}_\saNoctets &\equiv
       \sum\limits_{\,\tup{h, z} \in \keys{\mathbf{a}_\saNrequests}\,} \!\!\!\!81 + z \\
-    &\phantom{\equiv\ } + \sum\limits_{\tup{x, y} \in \mathbf{a}_\saNstorage} 34 + \len{y} + \len{x} \\
+    &\phantom{\equiv\ } + \sum\limits_{\kv{x}{y} \in \mathbf{a}_\saNstorage} 34 + \len{y} + \len{x} \\
     \label{eq:deposits}
     \mathbf{a}_\saNminbalance &\equiv
       \max(0,
@@ -1442,16 +1446,16 @@ No guarantees may be placed on cores which already have availability assignments
     \availassignmentspostassurances\subb{\wrX_\wrNcore} = \none \wedge \wrX_\wrNauthorizer \in \authpool\subb{\wrX_\wrNcore}$$
 
 We require that the gas allotted for accumulation of each work-digest in each work-report respects its service's minimum gas requirements. We also require that all work-reports' total allotted accumulation gas is no greater than the overall gas limit $\Creportaccgas$: $$\forall \wrX \in \incomingreports:
-    \sum_{\wdX \in \wrX_\wrNdigests}\!(\wdX_\wdNgaslimit) \le \Creportaccgas \ \wedge \
+    \sum_{\wdX \orderedin \wrX_\wrNdigests}\!(\wdX_\wdNgaslimit) \le \Creportaccgas \ \wedge \
     \forall \wdX \in \wrX_\wrNdigests: \wdX_\wdNgaslimit \ge \accounts\subb{\wdX_\wdNserviceindex}_\saNminaccgas$$
 
 Work-packages are not available on-chain, so consistency between a work-report and its work-package cannot be verified by on-chain logic. Such verification is instead the responsibility of the auditing process discussed in section [17](#sec:auditing){reference-type="ref" reference="sec:auditing"}. Here, we require only that the values given in each work-report are within the limits applied to every work-package (see equations [\[eq:limitworkpackagebandwidth\]](#eq:limitworkpackagebandwidth){reference-type="ref" reference="eq:limitworkpackagebandwidth"}, [\[eq:checkextractsize\]](#eq:checkextractsize){reference-type="ref" reference="eq:checkextractsize"}, [\[eq:maxbundlesize\]](#eq:maxbundlesize){reference-type="ref" reference="eq:maxbundlesize"}, [\[eq:wplimits\]](#eq:wplimits){reference-type="ref" reference="eq:wplimits"} and [\[eq:isauthinvocation\]](#eq:isauthinvocation){reference-type="ref" reference="eq:isauthinvocation"}). Additionally, each work-item exports exactly its declared number of segments, so the segment-count of the availability specification must equal the total export count of the work-digests (see equation [\[eq:computereport\]](#eq:computereport){reference-type="ref" reference="eq:computereport"} and section [14.4.1](#sec:availabiltyspecifier){reference-type="ref" reference="sec:availabiltyspecifier"}). Note that the input data limit ($\Cmaxinputsize$) inequality here is less strict than in equation [\[eq:checkextractsize\]](#eq:checkextractsize){reference-type="ref" reference="eq:checkextractsize"} as only the number of imports and the extrinsic sizes are included in work-reports. $$\label{eq:reportrefineload}
   \forall \wrX \in \incomingreports: \bigwedge \abracegroup{
-    \sum_{\wdX \in \wrX_\wrNdigests}\!(\wdX_\wdNgasused) &\le \Cpackagerefgas \\
-    \sum_{\wdX \in \wrX_\wrNdigests}\!(\wdX_\wdNimportcount) &\le \Cmaxpackageimports \\
-    (\wrX_\wrNavspec)_\asNsegcount = \sum_{\wdX \in \wrX_\wrNdigests}\!(\wdX_\wdNexportcount) &\le \Cmaxpackageexports \\
-    \sum_{\wdX \in \wrX_\wrNdigests}\!(\wdX_\wdNxtcount) &\le \Cmaxpackagexts \\
-    \sum_{\wdX \in \wrX_\wrNdigests}\!(\wdX_\wdNxtsize + \wdX_\wdNimportcount \cdot \Csegmentfootprint) &\le \Cmaxinputsize \\
+    \sum_{\wdX \orderedin \wrX_\wrNdigests}\!(\wdX_\wdNgasused) &\le \Cpackagerefgas \\
+    \sum_{\wdX \orderedin \wrX_\wrNdigests}\!(\wdX_\wdNimportcount) &\le \Cmaxpackageimports \\
+    (\wrX_\wrNavspec)_\asNsegcount = \sum_{\wdX \orderedin \wrX_\wrNdigests}\!(\wdX_\wdNexportcount) &\le \Cmaxpackageexports \\
+    \sum_{\wdX \orderedin \wrX_\wrNdigests}\!(\wdX_\wdNxtcount) &\le \Cmaxpackagexts \\
+    \sum_{\wdX \orderedin \wrX_\wrNdigests}\!(\wdX_\wdNxtsize + \wdX_\wdNimportcount \cdot \Csegmentfootprint) &\le \Cmaxinputsize \\
     (\wrX_\wrNavspec)_\asNbundlelen &\le \Cmaxbundlesize \\
     \wrX_\wrNauthgasused &\le \Cpackageauthgas
   }$$
@@ -1673,13 +1677,13 @@ We define the outer accumulation function $\accseq$ which transforms a gas-limit
         \text{o/w}\!\!\!\!\!\!\!\! \\
     \end{cases} \\
     &\quad\where i = \max(\Nmax{\len{\mathbf{r}} + 1}): \\
-    &\qquad \sum_{r \in \mathbf{r}\sub{\dots i}, d \in r_\wrNdigests}\!\!\!\!\!\!\!\!(d_\wdNgaslimit) + \sum_{t \in \mathbf{t}}(t_\dxNgas) + \!\!\!\!\sum_{x \in \values{\mathbf{f}}}\!\!\!\!(x) \le g \\
+    &\qquad \sum_{r \in \mathbf{r}\sub{\dots i}, d \orderedin r_\wrNdigests}\!\!\!\!\!\!\!\!(d_\wdNgaslimit) + \sum_{t \orderedin \mathbf{t}}(t_\dxNgas) + \!\!\!\!\sum_{\kv{s}{x} \in \mathbf{f}}\!\!\!\!(x) \le g \\
     &\quad\also \mathbf{s} = \set{\build{d_\wdNserviceindex}{r \in \mathbf{r}\sub{\dots i}, d \in r_\wrNdigests}} \cup \keys{\mathbf{f}} \\
     &\quad\also \tup{\mathbf{t}^!, \mathbf{t}^Q} = T(\mathbf{t}, \mathbf{s}, \psX_\psNaccounts) \\
     &\quad\also n = i + \len{\mathbf{t}^!} + \len{\mathbf{f}} \\
     &\quad\also \tup{\psX^*\!\!, \mathbf{t}^*\!\!, \mathbf{b}^*\!\!, \mathbf{u}^*} = \accpar(\psX, \mathbf{t}^!,\mathbf{r}\sub{\dots i}, \mathbf{f}) \\
     &\quad\also \tup{j, \psX'\!, \mathbf{b}, \mathbf{u}, \mathbf{t}^\dagger} = \accseq(g^*, \mathbf{t}^Q\! \concat \mathbf{t}^*\!\!, \mathbf{r}\sub{i\dots}, \psX^*\!\!, \emset)\\
-    &\quad\also g^* = g + \sum_{t \in \mathbf{t^*}}(t_\dxNgas) - \!\!\!\!\!\!\sum_{\tup{s, u} \in \mathbf{u}^*}\!\!\!\!\!\!(u)
+    &\quad\also g^* = g + \sum_{t \orderedin \mathbf{t^*}}(t_\dxNgas) - \!\!\!\!\!\!\sum_{\tup{s, u} \in \mathbf{u}^*}\!\!\!\!\!\!(u)
   }$$
 
 We come to define the parallelized accumulation function $\accpar$ which, with the help of the single-service accumulation function $\accone$, transforms an initial state-context, together with a sequence of deferred transfers, a sequence of work-reports and a dictionary of privileged always-accumulate services, into a tuple of the posterior state-context, the resultant deferred-transfers and accumulation-output pairings, and the service-indexed gas usage. Note that for the privileges we employ a function $R$ which selects the service to which the manager service changed, or if no change was made, then that which the service itself changed to. This allows privileges to be 'owned' and facilitates the removal of the manager service which we see as a helpful possibility. Formally: $$\begin{gathered}
@@ -1820,8 +1824,8 @@ The single-service accumulation function, $\accone$, transforms an initial state
     &\text{where:} \\
     &\ \begin{aligned}
       g &= \subifnone{\mathbf{f}\sub{s}, 0}
-        + \!\!\!\!\sum_{t \in \mathbf{t}, t_\dxNdest = s}\!\!\!\!(t_\dxNgas)
-        + \!\!\!\!\!\!\!\!\sum_{r \in \mathbf{r}, d \in r_\wrNdigests, d_\wdNserviceindex = s}\!\!\!\!\!\!\!\!(d_\wdNgaslimit) \\
+        + \!\!\!\!\sum_{t \orderedin \mathbf{t}, t_\dxNdest = s}\!\!\!\!(t_\dxNgas)
+        + \!\!\!\!\!\!\!\!\sum_{r \in \mathbf{r}, d \orderedin r_\wrNdigests, d_\wdNserviceindex = s}\!\!\!\!\!\!\!\!(d_\wdNgaslimit) \\
       \mathbf{i}^T &= \sq{\build{
         t
       }{
@@ -1855,7 +1859,7 @@ Given the result of the top-level $\accseq$, we may define the posterior state $
   \begin{aligned}
     \using g &= \max\left(
       \Cblockaccgas,
-      \Creportaccgas \cdot \Ccorecount + \textstyle \sum_{x \in \values{\alwaysaccers}}(x)
+      \Creportaccgas \cdot \Ccorecount + \textstyle \sum_{\kv{s}{x} \in \alwaysaccers}(x)
     \right) \\
     \also \psX &= \tup{
       \is{\psNaccounts}{\accountspre},
@@ -1902,7 +1906,7 @@ From this formulation, we also receive $n$, the total number of work-reports acc
     t_\dxNdest = s
   }}} \\
   \nonumber
-  \also &G(s) \equiv \sum_{\tup{s, u} \in \mathbf{u}}(u)\end{aligned}$$
+  \also &G(s) \equiv \sum_{\tup{s, u} \orderedin \mathbf{u}}(u)\end{aligned}$$
 
 The second intermediate state $\accountspostxfer$ may then be defined with the last-accumulation record being updated for all accumulated services: $$\begin{aligned}
   \accountspostxfer &\equiv \set{ \build{ \kv{s}{a'} }{ \kv{s}{a} \in \accountspostacc }} \\
@@ -2061,7 +2065,7 @@ The core statistics are updated using several intermediate values from across th
   }\!\!\!\!\\
   \where R(c \in \coreindex) &\equiv
     \!\!\!\!\!\!\!\!\!\!\!
-    \sum_{\wdX \in \wrX_\wrNdigests, \wrX \in \incomingreports, \wrX_\wrNcore = c}
+    \sum_{\wdX \orderedin \wrX_\wrNdigests, \wrX \in \incomingreports, \wrX_\wrNcore = c}
     \!\!\!\!\!\!\!\!\!\!\!
     \tup{
       \wdX_\Nimportcount,
@@ -2110,7 +2114,7 @@ Finally, the service statistics are updated using the same intermediate values a
   }\\
   \also R(s \in \serviceid) &\equiv
     \!\!\!\!\!\!\!\!\!\!\!
-    \sum_{\wdX \in \wrX_\wrNdigests, \wrX \in \incomingreports, \wdX_\wdNserviceindex = s}
+    \sum_{\wdX \orderedin \wrX_\wrNdigests, \wrX \in \incomingreports, \wdX_\wdNserviceindex = s}
     \!\!\!\!\!\!\!\!\!\!\!
     \tup{
       \is{n}{1},
@@ -2194,9 +2198,9 @@ We limit the total number of exported items to $\Cmaxpackageexports = 3072$, the
   \!\!\!\!
   \begin{aligned}
     &\forall \wpX \in \workpackage: \\
-    &\ \sum_{\wiX \in \wpX_\wpNworkitems} \wiX_\wiNexportcount \le \Cmaxpackageexports \wedge\
-    \sum_{\wiX \in \wpX_\wpNworkitems} \len{\wiX_\wiNimportsegments} \le \Cmaxpackageimports \wedge\
-    \sum_{\wiX \in \wpX_\wpNworkitems} \len{\wiX_\wiNextrinsics} \le \Cmaxpackagexts
+    &\ \sum_{\wiX \orderedin \wpX_\wpNworkitems} \wiX_\wiNexportcount \le \Cmaxpackageexports \wedge\
+    \sum_{\wiX \orderedin \wpX_\wpNworkitems} \len{\wiX_\wiNimportsegments} \le \Cmaxpackageimports \wedge\
+    \sum_{\wiX \orderedin \wpX_\wpNworkitems} \len{\wiX_\wiNextrinsics} \le \Cmaxpackagexts
   \end{aligned}$$
 
 We make an assumption that the preimage to each extrinsic hash in each work-item is known by the guarantor. In general this data will be passed to the guarantor alongside the work-package.
@@ -2205,8 +2209,8 @@ We limit the total size of the *input data* of a work-package, its import and ex
   \label{eq:checkextractsize}
   &\begin{aligned}
     &\forall \wpX \in \workpackage: \Big(\len{\wpX_\wpNauthtoken} + \len{\wpX_\wpNauthconfig} +
-    \!\!\sum_{\wiX \in \wpX_\wpNworkitems}\!\!S(\wiX)\Big) \le \Cmaxinputsize \\
-    &\where S(\wiX \in \workitem) \equiv \len{\wiX_\wiNpayload} + \len{\wiX_\wiNimportsegments}\cdot\Csegmentfootprint + \!\!\!\!\!\!\sum_{\tup{h, l} \in \wiX_\wiNextrinsics} \!\!\!l
+    \!\!\sum_{\wiX \orderedin \wpX_\wpNworkitems}\!\!S(\wiX)\Big) \le \Cmaxinputsize \\
+    &\where S(\wiX \in \workitem) \equiv \len{\wiX_\wiNpayload} + \len{\wiX_\wiNimportsegments}\cdot\Csegmentfootprint + \!\!\!\!\!\!\sum_{\tup{h, l} \orderedin \wiX_\wiNextrinsics} \!\!\!l
   \end{aligned}\\
   \label{eq:segmentfootprint}
   &\Csegmentfootprint \equiv \Csegmentsize + 32\ceil{\log_2(\Cmaxpackageexports)}\\
@@ -2220,9 +2224,9 @@ The encoded bundle (see equation [\[eq:makebundle\]](#eq:makebundle){reference-t
 
 We limit the sums of each of the two gas limits to be at most the maximum gas allocated to a core for the corresponding operation: $$\label{eq:wplimits}
   \forall \wpX \in \workpackage:\ \;
-    \sum_{\wiX \in \wpX_\wpNworkitems}(\wiX_\wiNaccgaslimit) \le \Creportaccgas
+    \sum_{\wiX \orderedin \wpX_\wpNworkitems}(\wiX_\wiNaccgaslimit) \le \Creportaccgas
   \quad\wedge\ \;
-    \sum_{\wiX \in \wpX_\wpNworkitems}(\wiX_\wiNrefgaslimit) \le \Cpackagerefgas$$
+    \sum_{\wiX \orderedin \wpX_\wpNworkitems}(\wiX_\wiNrefgaslimit) \le \Cpackagerefgas$$
 
 Given the result $\wdNresult$ and gas used $\wdNgasused$ of some work-item, we define the item-to-digest function $C$ as: $$C\colon\abracegroup{
     \tuple{\workitem, \blob \cup \workerror, \gas} &\to \workdigest\\
@@ -2240,7 +2244,7 @@ Given the result $\wdNresult$ and gas used $\wdNgasused$ of some work-item, we d
       &\is{\wdNimportcount}{\len{\wiNimportsegments}},\,
       \wdNexportcount,\,
       \is{\wdNxtcount}{\len{\wiNextrinsics}},\,
-      \is{\wdNxtsize}{\!\!\!\!\sum_{\tup{h, z} \in \wiNextrinsics}\!\!\!\!z}
+      \is{\wdNxtsize}{\!\!\!\!\sum_{\tup{h, z} \orderedin \wiNextrinsics}\!\!\!\!z}
     \end{aligned}}\!\!\!\!
   }$$
 
@@ -2259,8 +2263,8 @@ Guarantors are required to erasure-code and distribute two data sets: one blob, 
 
 We define the paged-proofs function $P$ which accepts a series of exported segments $\mathbf{s}$ and defines some series of additional segments placed into the D$^3$L via erasure-coding and distribution. The function evaluates to pages of hashes, together with subtree proofs, such that justifications of correctness based on a segments-root may be made from it: $$\label{eq:pagedproofs}
   \!\!P\colon\abracegroup{
-    \sequence{\segment} \to \,&\sequence{\segment} \\
-    \mathbf{s} \mapsto \,&\sq{\build{
+    \sequence{\segment} \to {} &\sequence{\segment} \\
+    \mathbf{s} \mapsto {} &\sq{\build{
       \zeropad{l}{\encode{
         \var{\merklejustsubpath{6}{\mathbf{s}, i}},
         \var{\merklesubtreepage{6}{\mathbf{s}, i}}
@@ -2377,7 +2381,7 @@ We define the availability specifier function $A$, which creates an availability
   \where \asNerasureroot &= \merklizewb{
     \sq{\build{\concatall{\mathbf{x}}}{\mathbf{x} \orderedin \transpose \sq{\mathbf{b}^\clubsuit, \mathbf{s}^\clubsuit}}}
   }\\
-  \also \mathbf{b}^\clubsuit &= \blakemany{\erasurecode{\asNerasureshards}{\ceil{\nicefrac{\len{\mathbf{b}}}{z}}}{\zeropad{z}{\mathbf{b}}}}\\
+  \also \mathbf{b}^\clubsuit &= \blakemany{\erasurecode{\asNerasureshards}{\ceil{\nicefrac{\len{\mathbf{b}}}{z}}}{\zeropadtomultiple{z}{\mathbf{b}}}}\\
   \also \mathbf{s}^\clubsuit &= \merklizewbmany{{}^\text{T}_{\asNerasureshards}\erasurecodemany{\asNerasureshards}{\nicefrac{\Csegmentsize}{z}}{\mathbf{s} \concat P(\mathbf{s})}}\\
   \also z &= 2 \cdot \fnecoriginalshards(\asNerasureshards)\end{aligned}$$
 
@@ -2387,11 +2391,17 @@ Note that if no segments are exported, each item of $\mathbf{s}^\clubsuit$ is th
 
 The functions $\fnmerklizecd$ and $\fnmerklizewb$ are the fixed-depth and simple binary Merkle root functions, defined in equations [\[eq:constantdepthmerkleroot\]](#eq:constantdepthmerkleroot){reference-type="ref" reference="eq:constantdepthmerkleroot"} and [\[eq:simplemerkleroot\]](#eq:simplemerkleroot){reference-type="ref" reference="eq:simplemerkleroot"}. The functions $\fnerasurecode{}{}$ and $\fnecoriginalshards$ are the erasure-coding and original-chunk-count functions, defined in appendix [31](#sec:erasurecoding){reference-type="ref" reference="sec:erasurecoding"}.
 
-And $\fnzeropad{}$ is the zero-padding function to take an octet array to some multiple of $n$ in length: $$\label{eq:zeropadding}
-  \fnzeropad{n \in \Nclamp{1}{}}\colon\abracegroup{
+And $\fnzeropad{n}$ and $\fnzeropadtomultiple{n}$ are the zero-padding functions to take an octet array to exactly $n$ octets in length and a multiple of $n$ octets in length respectively: $$\begin{aligned}
+  \label{eq:zeropadding}
+  \fnzeropad{n \in \N}&\colon\abracegroup{
+    \blob[:n] &\to \blob[n]\\
+    \mathbf{x} &\mapsto \mathbf{x} \concat \sq{0, 0, \dots}\interval{\len{\mathbf{x}}}{n}
+  } \\
+  \label{eq:zeropaddingtomultiple}
+  \fnzeropadtomultiple{n \in \Nclamp{1}{}}&\colon\abracegroup{
     \blob &\to \blob[k \cdot n]\\
-    \mathbf{x} &\mapsto \mathbf{x} \concat \sq{0, 0, \dots}\interval{((\len{x} + n - 1) \bmod n) + 1}{n}
-  }$$
+    \mathbf{x} &\mapsto \zeropad{\ceil{\nicefrac{\len{\mathbf{x}}}{n}} \cdot n}{\mathbf{x}}
+  }\end{aligned}$$ Note that $\len{\zeropad{n}{\sq{}}} = n$ but $\len{\zeropadtomultiple{n}{\sq{}}} = 0$.
 
 Validators are incentivized to distribute each newly erasure-coded data chunk to the relevant validator, since they are not paid for guaranteeing unless a work-report is considered to be *available* by a super-majority of validators. Given our work-package $\mathbf{p}$, we should therefore send the corresponding work-package bundle chunk and exported segments chunks to each validator, together with proofs such that each validator can justify completeness according to the work-report's *erasure-root*. In the case of a coming epoch change, they may also maximize expected reward by distributing to the new validator set. Note that as erasure-coding depends on the size of the assuring validator set, distribution to two validator sets of different sizes necessitates performing erasure-coding twice and production of two distinct work-reports, only one of which may be reported on-chain.
 
@@ -3701,12 +3711,12 @@ For non-immediate shift and rotate instructions only the first source register m
 $$\mathfrak{P}_{S}\colon \abracegrouptwo{
     (\N, \N, \blob, \bitstring, \pvmreg) &\to \N\\
     (a, b, \mathbf{c}, \mathbf{k}, \imath) &\mapsto \begin{cases}
-      a &\when {\registers}_A = {\registers}_D \\
+      a &\when r_A = r_D \\
       b &\otherwise
     \end{cases}\\
   }{
     \\[0.2pt]
-    &\where (\mathbf{c}, \mathbf{k}, \imath) \mapsto ({\registers}_A, {\registers}_D) \text{ according to \ref{sec:programdecoding} and \ref{sec:instructiontables}} \\
+    &\where (\mathbf{c}, \mathbf{k}, \imath) \mapsto (r_A, r_D) \text{ according to \ref{sec:programdecoding} and \ref{sec:instructiontables}} \\
   }$$
 
 The cost of memory accesses is defined as follows:
@@ -4072,8 +4082,8 @@ We define $\Psi_A$, the Accumulation invocation function as: $$\begin{gathered}
     \end{cases} \\
     &\phantom{{}\mapsto{}} \where \jamNblob = \aoNpoststate_\psNaccounts\subb{s}_\saNcode \\
     &\phantom{{}\mapsto{}} \also \mathbf{s}= \aoNpoststate\exc \abracegroup{
-      \mathbf{s}_\psNaccounts\subb{s}_\saNbalance &= \aoNpoststate_\psNaccounts\subb{s}_\saNbalance + \!\!\!\!\!\sum_{r \in \mathbf{x}, r_\dxNdestsupervisor = \bot}\!\!\!\!\!r_\dxNamount \\
-      \mathbf{s}_\psNaccounts\subb{s}_\saNsupervisorbalance &= \aoNpoststate_\psNaccounts\subb{s}_\saNsupervisorbalance + \!\!\!\!\!\sum_{r \in \mathbf{x}, r_\dxNdestsupervisor = \top}\!\!\!\!\!r_\dxNamount
+      \mathbf{s}_\psNaccounts\subb{s}_\saNbalance &= \aoNpoststate_\psNaccounts\subb{s}_\saNbalance + \!\!\!\!\!\sum_{r \orderedin \mathbf{x}, r_\dxNdestsupervisor = \bot}\!\!\!\!\!r_\dxNamount \\
+      \mathbf{s}_\psNaccounts\subb{s}_\saNsupervisorbalance &= \aoNpoststate_\psNaccounts\subb{s}_\saNsupervisorbalance + \!\!\!\!\!\sum_{r \orderedin \mathbf{x}, r_\dxNdestsupervisor = \top}\!\!\!\!\!r_\dxNamount
     } \\
     &\phantom{{}\mapsto{}} \also \aoNmodifiedaccounts = \set{\build{s}{r \in \mathbf{x}}} \\
     &\phantom{{}\mapsto{}} \also \mathbf{x} = \sq{\build{i}{
@@ -4631,18 +4641,21 @@ These assume a context $\imXY \in \implications^2$; see equation [\[eq:implicati
                               \end{aligned}$
   (lr)1-1(lr)2-2            
   `assign` = 17             $\begin{aligned}
-                                \using \sq{c, o, a} &= \registers\subrange{7}{3} \\
-                                \using \mathbf{q} &= \begin{cases}
-                                  \sq{\build{\memory\subrange{o + 32i}{32}}{i \orderedin \N_\Cauthqueuesize}} &\when \Nrange{o}{32\Cauthqueuesize} \subseteq \readable{\memory} \\
-                                  \error &\otherwise
+                                \using \sq{c, o} &= \registers\subrange{7}{2} \\
+                                \using a &= \begin{cases}
+                                  \imX_\imNid &\when \registers_9 = 2^{64} - 1 \\
+                                  \registers_9 &\otherwise
                                 \end{cases} \\
+                                \using \mathbf{q} &= (\imX_\imNstate)_\psNauthqueue \\
+                                \using \mathbf{q}' &= \mathbf{q} \exc \mathbf{q}'\subb{c} = \sq{\build{\memory\subrange{o + 32i}{32}}{i \orderedin \N_\Cauthqueuesize}} \\
                                 \using \mathbf{a} &= ((\imX_\imNstate)_\psNprivileges)_\prNassigners \\
-                                \tup{\execst', \registers'_7, (\imX'_\imNstate)_\psNauthqueue\subb{c}, ((\imX'_\imNstate)_\psNprivileges)_\prNassigners\subb{c}} &\equiv \begin{cases}
-                                  \tup{\panic, \registers_7, (\imX_\imNstate)_\psNauthqueue\subb{c}, \mathbf{a}\subb{c}} &\when \mathbf{q} = \error \\
-                                  \tup{\blacktriangleright, \mathtt{CORE}, (\imX_\imNstate)_\psNauthqueue\subb{c}, \mathbf{a}\subb{c}} &\otherwhen c \ge \Ccorecount \\
-                                  \tup{\blacktriangleright, \mathtt{HUH}, (\imX_\imNstate)_\psNauthqueue\subb{c}, \mathbf{a}\subb{c}} &\otherwhen \imX_\imNid \ne \mathbf{a}\subb{c}\\
-                                  \tup{\blacktriangleright, \mathtt{WHO}, (\imX_\imNstate)_\psNauthqueue\subb{c}, \mathbf{a}\subb{c}} &\otherwhen a \not\in \serviceid \\
-                                  \tup{\blacktriangleright, \mathtt{OK}, \mathbf{q}, a} &\otherwise \\
+                                \using \mathbf{a}' &= \mathbf{a} \exc \mathbf{a}'\subb{c} = a \\
+                                \tup{\execst', \registers'_7, (\imX'_\imNstate)_\psNauthqueue, ((\imX'_\imNstate)_\psNprivileges)_\prNassigners} &\equiv \begin{cases}
+                                  \tup{\panic, \registers_7, \mathbf{q}, \mathbf{a}} &\when \Nrange{o}{32\Cauthqueuesize} \not\subseteq \readable{\memory} \\
+                                  \tup{\blacktriangleright, \mathtt{CORE}, \mathbf{q}, \mathbf{a}} &\otherwhen c \ge \Ccorecount \\
+                                  \tup{\blacktriangleright, \mathtt{HUH}, \mathbf{q}, \mathbf{a}} &\otherwhen \imX_\imNid \ne \mathbf{a}\subb{c}\\
+                                  \tup{\blacktriangleright, \mathtt{WHO}, \mathbf{q}, \mathbf{a}} &\otherwhen a \not\in \serviceid \\
+                                  \tup{\blacktriangleright, \mathtt{OK}, \mathbf{q}', \mathbf{a}'} &\otherwise \\
                                 \end{cases} \\
                                 g &\equiv \CgasA
                               \end{aligned}$
@@ -6173,7 +6186,11 @@ $\getringroot{\dots}$
 
 $\zeropad{n}{\dots}$
 
-:   The octet-array zero-padding function. See equation [\[eq:zeropadding\]](#eq:zeropadding){reference-type="ref" reference="eq:zeropadding"}.
+:   The octet-array zero-padding function, to exactly $n$ octets. See equation [\[eq:zeropadding\]](#eq:zeropadding){reference-type="ref" reference="eq:zeropadding"}.
+
+$\zeropadtomultiple{n}{\dots}$
+
+:   The octet-array zero-padding function, to a multiple of $n$ octets. See equation [\[eq:zeropaddingtomultiple\]](#eq:zeropaddingtomultiple){reference-type="ref" reference="eq:zeropaddingtomultiple"}.
 
 $\seqfromhash{}{\dots}$
 
@@ -6509,7 +6526,7 @@ $\Cpackagerefgas = 23,500,000,000$
 
 $\Cblockaccgas = 16,450,000,000$
 
-:   The total gas allocated across for all Accumulation. Should be no smaller than $\Creportaccgas\cdot\Ccorecount + \sum_{g \in \values{\alwaysaccers}}(g)$. Equivalent to 3.5 s on the reference hardware clocked at 4.7 GHz.
+:   The total gas allocated across for all Accumulation. Should be no smaller than $\Creportaccgas\cdot\Ccorecount + \sum_{\kv{s}{g} \in \alwaysaccers}(g)$. Equivalent to 3.5 s on the reference hardware clocked at 4.7 GHz.
 
 $\Crecenthistorylen = 8$
 
