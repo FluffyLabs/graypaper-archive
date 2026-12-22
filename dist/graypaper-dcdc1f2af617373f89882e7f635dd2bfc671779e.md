@@ -4,7 +4,7 @@ subtitle: "A Mostly-Coherent Trustless Supercomputer"
 author: "Dr. Gavin Wood"
 version: "0.8.0"
 date: "unknown"
-hash: "3434ce75eeb86536b329de92fc4eceb323c3d697"
+hash: "dcdc1f2af617373f89882e7f635dd2bfc671779e"
 ---
 
 We present a comprehensive and formal definition of JAM, a protocol combining elements of both *Polkadot* and *Ethereum*. In a single coherent model, JAM provides a global singleton permissionless object environment---much like the smart-contract environment pioneered by Ethereum---paired with secure sideband computation parallelized over a scalable node network, a proposition pioneered by Polkadot.
@@ -2131,7 +2131,7 @@ Finally, the service statistics are updated using the same intermediate values a
 
 We have so far specified how to recognize blocks for a correctly transitioning JAM blockchain. Through defining the state transition function and a state Merklization function, we have also defined how to recognize a valid header. While it is not especially difficult to understand how a new block may be authored for any node which controls a key which would allow the creation of the two signatures in the header, nor indeed to fill in the other header fields, readers will note that the contents of the extrinsic remain unclear.
 
-We define not only correct behavior through the creation of correct blocks but also *honest behavior*, which involves the node taking part in several *off-chain* activities. This does have analogous aspects within *YP* Ethereum, though it is not mentioned so explicitly in said document: the creation of blocks along with the gossiping and inclusion of transactions within those blocks would all count as off-chain activities for which honest behavior is helpful. In JAM's case, honest behavior is well-defined and expected of at least $\twothirds$ of validators.
+We define not only correct behavior through the creation of correct blocks but also *honest behavior*, which involves the node taking part in several *off-chain* activities. This does have analogous aspects within *YP* Ethereum, though it is not mentioned so explicitly in said document: the creation of blocks along with the gossiping and inclusion of transactions within those blocks would all count as off-chain activities for which honest behavior is helpful. In JAM's case, honest behavior is well-defined and expected of over $\twothirds$ of validators.
 
 Beyond the production of blocks, incentivized honest behavior includes:
 
@@ -2457,13 +2457,21 @@ The auditing and judging system is theoretically equivalent to that in [Elves]{.
 
 ## 17.1 Overview {#overview}
 
-The auditing process involves each node requiring themselves to fetch, evaluate and issue judgment on a random but deterministic set of work-reports from each JAM chain block in which the work-report becomes available (i.e. from $\justbecameavailable$). Prior to any evaluation, a node declares and proves its requirement. At specific common junctures in time thereafter, the set of work-reports which a node requires itself to evaluate from each block's $\justbecameavailable$ may be enlarged if any declared intentions are not matched by a positive judgment in a reasonable time or in the event of a negative judgment being seen. These enlargement events are called tranches.
+The auditing process involves each node requiring themselves to fetch, evaluate and issue judgment on a random but deterministic[^14] subset of the work-reports made available $\justbecameavailable$ in each JAM chain block. Prior to any evaluation, a node announces and proves its requirement. The set of work-reports which a node requires itself to evaluate from each block's $\justbecameavailable$ may be enlarged if any announced intentions are not matched by a positive judgment in a reasonable time or if any negative judgment is received. Unmatched intentions are called *no-shows* and the enlargement events triggered by them are called *tranches*.
 
-If all declared intentions for a work-report are matched by a positive judgment at any given juncture, then the work-report is considered *audited*. Once all of any given block's newly available work-reports are audited, then we consider the block to be *audited*. One prerequisite of a node finalizing a block is for it to view the block as audited. Note that while there will be eventual consensus on whether a block is audited, there may not be consensus at the time that the block gets finalized. This does not affect the crypto-economic guarantees of this system.
+A node considers a work-report *audited* if either:
 
-In regular operation, no negative judgments will ultimately be found for a work-report, and there will be no direct consequences of the auditing stage. In the unlikely event that a negative judgment is found, then one of several things happens; if greater than $\twothirds$ of the validators still issue positive judgments, then validators issuing negative judgments may receive a punishment for time-wasting. If greater than $\onethird$ of the validators issue negative judgments, then the block which includes the work-report is ban-listed. It and all its descendants are disregarded and may not be built on. In all cases, once there are enough votes, a verdict can be constructed by a block author and placed in a disputes extrinsic to denote the outcome. See section [10](#sec:disputes){reference-type="ref" reference="sec:disputes"} for details on this.
+1.  The node has evaluated the work-report itself, and found it to be good.
 
-All announcements and judgments are published to all validators along with metadata describing the signed material. On receipt of sure data, validators are expected to update their perspective accordingly (later defined as $J$ and $A$).
+2.  At some juncture, among other minor conditions which will be covered later in this section, all announced intentions for the work-report have been matched by either a positive judgment or a non-empty tranche, and no negative judgments have been observed.
+
+3.  Positive judgments have been seen from at least one-third of the validator set and no negative judgments have been seen.
+
+Once all of any given block's newly available work-reports are audited, then the block is considered to be *audited*. One prerequisite of a node voting to finalize a block is for it to view the block as audited. Finality is discussed further in section [\[sec:grandpa\]](#sec:grandpa){reference-type="ref" reference="sec:grandpa"}.
+
+In regular operation, no negative judgments will be found for a work-report, and there will be no direct consequences of the auditing stage. In the unlikely event that a negative judgment is found, then *all* validators are required to evaluate the report and issue a judgment of their own. If greater than $\twothirds$ of the validators still issue positive judgments, then validators issuing negative judgments may receive a punishment for time-wasting. If greater than $\onethird$ of the validators issue negative judgments, then the block which includes the work-report is ban-listed. It and all its descendants are disregarded and may not be built on. In all cases, once there are enough votes, a verdict can be constructed by a block author and placed in a disputes extrinsic to denote the outcome. See section [10](#sec:disputes){reference-type="ref" reference="sec:disputes"} for details on this.
+
+All announcements and judgments are published to all validators along with metadata describing the signed material. On receipt of such data, validators are expected to update their perspective accordingly (later defined as $J$ and $A$).
 
 ## 17.2 Data Fetching {#sec:auditfetching}
 
@@ -2482,7 +2490,6 @@ All items in the work-package specification field of the work-report should be r
 Each validator shall perform auditing duties on each valid block received. Since we are entering off-chain logic, and we cannot assume consensus, we henceforth consider ourselves a specific validator of index $v$ and assume ourselves focused on some recent block $\block$ with other terms corresponding to the state-transition implied by that block, so $\availassignments$ is said block's prior availability assignments, $\activeset$ is its prior validator set, $\header$ is its header &c. Practically, all considerations must be replicated for all blocks and multiple blocks' considerations may be underway simultaneously.
 
 We define the sequence of work-reports which we may be required to audit as $\mathbf{q}$, a sequence of length equal to the number of *active* cores, which functions as a mapping of core index to a work-report which has just become available, or $\none$ if no report became available on the core. Formally: $$\begin{aligned}
-\label{eq:auditselection}
   \mathbf{q}&\in \sequence[\nicefrac{\len{\activeset}}{3}]{\optional{\workreport}} \\
   \mathbf{q}&\equiv \sq{\build{
     \begin{rcases}
@@ -2493,9 +2500,9 @@ We define the sequence of work-reports which we may be required to audit as $\ma
     \cX \orderedin \Nmax{\nicefrac{\len{\activeset}}{3}}
   }}\end{aligned}$$
 
-We define our initial audit tranche in terms of a verifiable random quantity $s\sub{0}$ created specifically for it: $$\begin{aligned}
+We define our initial audit tranche---tranche 0---in terms of a verifiable random quantity $s\sub{0}$ created specifically for it: $$\begin{aligned}
   \label{eq:initialaudit}
-  s\sub{0} &\in \bssignature{
+  s\sub{0}&\in \bssignature{
     \activeset\subb{v}_\vkNbs
   }{
     \Xaudit \concat \banderout{\H_\Nvrfsig}
@@ -2504,46 +2511,87 @@ We define our initial audit tranche in terms of a verifiable random quantity $s\
   } \\
   \Xaudit &= \token{\$jam\_audit}\end{aligned}$$
 
-We may then define $\mathbf{a}\sub{0}$ as the non-empty items to audit through a verifiably random selection of ten cores: $$\mathbf{a}\sub{0} = \set{\build{\wrX}{\wrX \in \fyshuffle{\mathbf{q}, \banderout{s\sub{0}}}\subrange{}{10}, \wrX \ne \none}}$$
+We may then define $\mathbf{a}\sub{0}$ as the non-empty items to audit through a verifiably random selection of ten cores: $$\mathbf{a}\sub{0}= \set{\build{\wrX}{\wrX \in \fyshuffle{\mathbf{q}, \banderout{s\sub{0}}}\interval{}{10}, \wrX \ne \none}}$$ The function $\fnfyshuffle$ is defined in appendix [29](#sec:shuffle){reference-type="ref" reference="sec:shuffle"}.
 
-Every $\Ctrancheseconds = 8$ seconds following a new time slot, a new tranche begins, and we may determine that additional cores warrant an audit from us. Such items are defined as $\mathbf{a}\sub{n}$ where $n$ is the current tranche. Formally: $$\using n = \ffrac{\wallclock - \Cslotseconds\cdot\H_\Ntimeslot}{\Ctrancheseconds}$$
+If a report $\wrX$ is not selected in our initial tranche, the tranche in which we will require ourselves to audit it is defined in terms of a separate verifiable random quantity specific to the report $S(\wrX)$: $$\label{eq:latertranches}
+  S(\wrX \in \workreport) \in \bssignature{
+    \activeset\subb{v}_\vkNbs
+  }{
+    \Xaudit \concat \banderout{\H_\Nvrfsig} \concat \blake{\wrX}
+  }{
+    \sq{}
+  }$$
 
-New tranches may contain items from $\mathbf{q}$ stemming from one of two reasons: either a negative judgment has been received; or the number of judgments from the previous tranche is less than the number of announcements from said tranche. In the first case, the validator is always required to issue a judgment on the work-report. In the second case, a new special-purpose [vrf]{.smallcaps} must be constructed to determine if an audit and judgment is warranted from us.
+We finally define $N(\wrX)$, the tranche in which we will audit $\wrX$, as: $$\begin{aligned}
+  N(\wrX \in \workreport) &\equiv \begin{cases}
+    0 &\when \wrX \in \mathbf{a}\sub{0}\\
+    1 + \left(R(\wrX) \bmod t\right) &\otherwise
+  \end{cases} \\
+  \nonumber
+  \where R(\wrX) &= \decode[8]{\banderout{S(\wrX)}\interval{}{8}} \\
+  \nonumber
+  \also t &= \floor{\frac{100 \cdot (\len{\activeset} - 30)}{225}}\end{aligned}$$
 
-In all cases, we publish a signed statement of which of the cores we believe we are required to audit (an *announcement*) together with evidence of the [vrf]{.smallcaps} signature to select them and the other validators' announcements from the previous tranche unmatched with a judgment in order that all other validators are capable of verifying the announcement. *Publication of an announcement should be taken as a contract to complete the audit regardless of any future information.*
+The definition of $N$ is such that the expected size of each additional tranche, and thus the expected number of new validators which step up to cover each no-show, is 2.25. Modeling by [@cryptoeprint:2024/961] shows that this is close to optimal. Note that if there are 30 or fewer validators, all validators select all cores in their initial tranche.
 
-Formally, for each tranche $n$ we ensure the announcement statement is published and distributed to all other validators along with our validator index $v$, evidence $s\sub{n}$ and all signed data. Validator's announcement statements must be in the set $S$: $$\begin{aligned}
-  \label{eq:announcement}
-  S &\equiv \edsignature{\activeset\subb{v}_\vkNed}{\Xannounce \append n \concat \mathbf{x}\sub{n} \concat \blake{\H}} \\
-  \where \mathbf{x}\sub{n} &= \encode{\set{\build{\encode[2]{\wrX_\wrNcore} \concat \blake{\wrX}}{\wrX \in \mathbf{a}\sub{n}}}}\\
-  \Xannounce &= \token{\$jam\_announce}\end{aligned}$$
+The number of tranches we require for a work-report is determined by the announcements and judgments received from other validators, as well as the wall-clock time which has elapsed since receipt of the former. Note that there may not be consensus on the number of tranches required for a particular work-report. We define $A(\wrX \in \workreport, n)$ as a dictionary whose keys are the indices of the validators which have announced their intent to evaluate $\wrX$ in tranche $n$, and whose corresponding values are counts of whole seconds elapsed since announcement receipt. $$A: \tuple{\workreport, \N} \to \dictionary{\Nmax{\len{\activeset}}}{\N}$$
 
-We define $A\sub{n}$ as our perception of which validators are required to audit each of the work-reports at tranche $n$. This comes from each other validators' announcements (defined above). It cannot be correctly evaluated until $n$ is current. We have absolute knowledge about our own audit requirements. $$\begin{aligned}
-  A\sub{n}: \workreport &\to \protoset{\Nmax{\len{\activeset}}} \\
-%  \forall \tup{\cX, \wrX} &\in \localNtranche\sub{0} : v \in q\sub{0}(\wrX)
-  % TODO: #445 ^^^ Fix this.\end{aligned}$$
+A well-behaved validator should announce intent to audit a particular work-report in at most one tranche. The definitions above however allow a validator to prove their requirement to audit a particular report in both the initial tranche and a later tranche. If two such conflicting announcements are received, the later tranche announcement should be ignored and should not be returned by $A$. Formally: $$\begin{aligned}
+    &\forall \wrX \in \workreport, n \in \Nclamp{1}{}, d \in \Nmax{\len{\activeset}} : \\
+    &\quad d \in \keys{A(\wrX, 0)} \Rightarrow d \not\in \keys{A(\wrX, n)}
+  \end{aligned}$$
 
 We further define $J_\top$ and $J_\bot$ to be the validator indices who we know to have made respectively, positive and negative, judgments mapped from each work-report. We don't care from which tranche a judgment is made. $$\begin{aligned}
   J_\bool: \workreport \to \protoset{\Nmax{\len{\activeset}}}\end{aligned}$$
 
-We are able to define $\mathbf{a}\sub{n}$ for tranches beyond the first on the basis of the number of validators who we know are required to conduct an audit yet from whom we have not yet seen a judgment. It is possible that the late arrival of information alters $\mathbf{a}\sub{n}$ and nodes should reevaluate and act accordingly should this happen.
+We now define the last-tranche function $L$, which given a work-report provides a pair $\tup{n, u}$. $n$ is the index of the last tranche that is currently required for the work-report and $u$ is either $\top$ if no more tranches are scheduled and this tranche is considered old enough for us to have observed all announcements for it, or $\bot$ otherwise. Note that if positive judgments have been seen from at least one-third of the validator set, we do not require any tranches beyond the initial tranche. Otherwise, we require one additional tranche per no-show and one per empty tranche. $$\begin{gathered}
+  L\colon \abracegroup{
+    &\workreport \to \tuple{\isa{n}{\N}, \isa{u}{\bool}} \\
+    &\wrX \mapsto \begin{cases}
+      \tup{\is{n}{0}, \is{u}{\top}} &\when \len{J_\top(\wrX)} \ge \onethird\len{\activeset} \\
+      L^*(\wrX, 0, a_0, \sq{}) &\otherwise
+    \end{cases}
+  } \\
+  L^* \colon \abracegroup{
+    &\tuple{\workreport, \N, \N, \sequence{\Z}} \to \tuple{\isa{n}{\N}, \isa{u}{\bool}} \\
+    &\tup{\wrX, n, a, \mathbf{e}} \mapsto \begin{cases}
+      \tup{n, \is{u}{a \ge \Cmintrancheageseconds}} &\when \mathbf{e}' = \sq{} \\
+      \tup{n, \is{u}{\bot}} &\text{o/w if } \mathbf{e}'\sub{0} < 0 \\
+      L^*(\wrX, n + 1, \mathbf{e}'\sub{0}, \mathbf{e}'\interval{1}{}) &\otherwise
+    \end{cases} \\
+    &\quad \where \mathbf{m} = A(\wrX, n) \setminus J_\top(\wrX) \\
+    &\quad \also \mathbf{e}^m = \order{\build{\min(g - \Cnoshowseconds, a)}{\kv{d}{g} \in \mathbf{m}}} \\
+    &\quad \also \mathbf{e}^\dagger = \begin{cases}
+      \sq{a - \Cmintrancheageseconds} &\when A(\wrX, n) = \emset \\
+      \mathbf{e}^m &\otherwise
+    \end{cases} \\
+    &\quad \also \mathbf{e}' = \begin{cases}
+      \sq{} &\when n = N(\wrX) \\
+      \sqorderby{-g}{g \in \mathbf{e} \concat \mathbf{e}^\dagger} &\otherwise
+    \end{cases}
+  }\end{gathered}$$
 
-We can thus define $\mathbf{a}\sub{n}$ beyond the initial tranche through a new [vrf]{.smallcaps} which acts upon the set of *no-show* validators. $$\begin{aligned}
-  \nonumber\forall n > 0:&\\
-  \label{eq:latertranches}
-  \ s\sub{n}(\wrX) &\in \bssignature{\activeset\subb{v}_\vkNbs}{\Xaudit \concat \banderout{\H_\Nvrfsig}\concat\blake{\wrX}\append n}{\sq{}} \\
-  \ a_n(\wrX) &\equiv \textstyle\frac{\len{\activeset}}{65536\Cauditbiasfactor}\decode[2]{\banderout{s\sub{n}(\wrX)}\subrange{0}{2}} < \len{A_{n - 1}(\wrX) \setminus J_\top(\wrX)} \\
-  \ \mathbf{a}\sub{n} &\equiv \set{\build{\wrX}{\wrX \in \mathbf{q}, \wrX \ne \none, a_n(\wrX)}}\end{aligned}$$
+The helper function $L^*$ iterates over each currently required tranche via tail-recursion, with the $n$ argument giving the tranche index. The $a$ and $\mathbf{e}$ arguments are respectively the *age* of the tranche and an ordered sequence of later tranche ages. A non-negative age means that the tranche has been triggered and is the whole number of seconds which have elapsed since. By definition all currently required tranches have a non-negative age. A negative age means that the tranche has not yet been triggered but is scheduled to be triggered in the future unless a message is received which prevents this. The age of tranche 0 is the same for all work-reports: $a_0$. It is the number of whole seconds elapsed since we began auditing the block, which we should do shortly after receiving the block.
 
-We define our bias factor $\Cauditbiasfactor = 2$, which is the expected number of validators which will be required to issue a judgment for a work-report given a single no-show in the tranche before. Modeling by [@cryptoeprint:2024/961] shows that this is optimal.
+Note that a tranche is never deemed empty until at least $\Cmintrancheageseconds$ seconds have elapsed since its triggering: prior to this it is assumed that announcements for the tranche may simply not have been received yet. Also note that only positive judgments are considered by $L$; if a negative judgment is received for a report, we immediately schedule its evaluation and abandon the regular tranche mechanism.
 
-Later audits must be announced in a similar fashion to the first. If audit requirements lessen on the receipt of new information (i.e. a positive judgment being returned for a previous *no-show*), then any audits already announced are completed and judgments published. If audit requirements raise on the receipt of new information (i.e. an additional announcement being found without an accompanying judgment), then we announce the additional audit(s) we will undertake.
+$L(\wrX)_n$ varies as time progresses and as messages are received from other validators. Its progression may not be monotonic: it may increase as more validators are considered to be no-shows or decrease if a judgment is received from a validator previously considered to be a no-show. We define $L^\circ(\wrX)$ as the maximum value of $L(\wrX)_n$ observed so far. Unlike $L(\wrX)_n$, $L^\circ(\wrX)$ necessarily increases monotonically over time.
 
-As $n$ increases with the passage of time $\mathbf{a}\sub{n}$ becomes known and defines our auditing responsibilities. We must attempt to reconstruct all work-package bundles corresponding to each work-report we must audit. This may be done through requesting erasure-coded chunks from one-third of the validators, verified through the erasure coding's Merkle root, and reconstructing the bundles as per the recovery function $\fnecrecover{\len{\activeset}}{}$ defined in section $\ref{sec:erasurecoding}$.
+We may now define our auditing responsibilities as the set of work-reports $\mathbf{a}$, which may grow over time but never shrinks. We also define the set $\mathbf{o}$, the subset of $\mathbf{a}$ which we must announce to other validators. We need not announce intent to audit work-reports for which we have received a negative judgment; the negative judgment should be gossiped instead. $$\begin{aligned}
+  \mathbf{a}&\equiv \mathbf{a}^t \cup \mathbf{a}^j \ ,\qquad
+    \mathbf{o}\equiv \mathbf{a}^t \setminus \mathbf{a}^j \\
+  \nonumber
+  \where \mathbf{a}^t &= \set{\build{\wrX}{\wrX \in \justbecameavailable, N(\wrX) \le L^\circ(\wrX)}} \\
+  \nonumber
+  \also \mathbf{a}^j &= \set{\build{\wrX}{\wrX \in \justbecameavailable, J_\bot(\wrX) \ne \emset}}\end{aligned}$$
 
-Thus, for any such work-report $\wrX$ we are assured we will be able to reconstruct some candidate work-package bundle $C(\wrX) \in \blob$. We decode this candidate bundle into a work-package and its associated extrinsic data, imported segments, and imported segment proofs. These are verified as described in section [17.2](#sec:auditfetching){reference-type="ref" reference="sec:auditfetching"}. We then attempt to reproduce the report on the core to give $e\sub{n}$, a mapping from reports to evaluations: $$\begin{aligned}
-    &\forall \wrX \in \mathbf{a}\sub{n}: \\
-    &e\sub{n}(\wrX) \Leftrightarrow \begin{cases}
+Announcements for the work-reports $\mathbf{o}$ must be published promptly, even if we do not have sufficient computing capacity to begin evaluation immediately. An announcement for a report $\wrX$ consists of the block's header hash $\blake{\header}$, our validator index $v$, the tranche $N(\wrX)$, the core $c$ (such that $\mathbf{q}\sub{c} = \wrX$), and the [vrf]{.smallcaps} signature proving the auditing requirement: $s\sub{0}$ for the initial tranche, $S(\wrX)$ for later tranches (see equations [\[eq:initialaudit\]](#eq:initialaudit){reference-type="ref" reference="eq:initialaudit"} and [\[eq:latertranches\]](#eq:latertranches){reference-type="ref" reference="eq:latertranches"}). *Publication of an announcement should be taken as a contract to complete the audit regardless of any future information.*
+
+We must attempt to reconstruct all work-package bundles corresponding to each work-report in the set $\mathbf{a}$. This may be done through requesting erasure-coded chunks from one-third of the validators, verified through the erasure coding's Merkle root, and reconstructing the bundles as per the recovery function $\fnecrecover{\len{\activeset}}{}$ defined in appendix $\ref{sec:erasurecoding}$.
+
+Thus, for any such work-report $\wrX \in \mathbf{a}$ we are assured we will be able to reconstruct some candidate work-package bundle $C(\wrX) \in \blob$. We decode this candidate bundle into a work-package and its associated extrinsic data, imported segments, and imported segment proofs. These are verified as described in section [17.2](#sec:auditfetching){reference-type="ref" reference="sec:auditfetching"}. We then attempt to reproduce the report on the core to give $E$, a mapping from reports to evaluations: $$\begin{aligned}
+    &\forall \wrX \in \mathbf{a}: \\
+    &E(\wrX) \Leftrightarrow \begin{cases}
       M(\wrX, \wpX) &\when \exists \wpX \in \workpackage: \makebundle(\wpX, \wrX_\wrNsrlookup) = C(\wrX) \\
       \bot &\otherwise
     \end{cases} \\
@@ -2554,30 +2602,30 @@ Here, $\makebundle$ is the bundle assembly function as defined in equation [\[eq
 
 It may be possible to bypass the fetching of erasure-coded chunks and reconstruction of the bundle from them by asking a cooperative third party (e.g. an original guarantor) directly for the full bundle data. If this data cannot be decoded or verified however, we must fall back to reconstruction from erasure-coded chunks.
 
-From the mapping $e\sub{n}$ the validator issues a set of judgments $\mathbf{j}\sub{n}$: $$\begin{aligned}
-  \label{eq:judgments}
-  \mathbf{j}\sub{n} &= \set{\build{
+From the mapping $E$ the validator issues a set of judgments $\mathbf{j}$: $$\label{eq:judgments}
+  \mathbf{j} \equiv \set{\build{
     \edsigndata{
       \activeset\subb{v}\sub{\vkNed}
     }{
-      \Xvalidif{e\sub{n}(\wrX)} \concat \blake{\wrX}
+      \Xvalidif{E(\wrX)} \concat \blake{\wrX}
     }
   }{
-    \wrX \in \mathbf{a}\sub{n}
-  }}\end{aligned}$$
+    \wrX \in \mathbf{a}
+  }}$$
 
-All judgments $\mathbf{j}_*$ should be published to other validators in order that they build their view of $J$ and in the case of a negative judgment arising, can form an extrinsic for $\xtdisputes$.
+All judgments $\mathbf{j}$ should be published to other validators in order that they build their view of $J$ and in the case of a negative judgment arising, can form an extrinsic for $\xtdisputes$.
 
-We consider a work-report as audited under two circumstances. Either, when it has no negative judgments and there exists some tranche in which we see a positive judgment from all validators who we believe are required to audit it; or when we see positive judgments for it from greater than two-thirds of the validator set. $$\begin{aligned}
-  U(\wrX) &\Leftrightarrow \bigvee\,\abracegroup[\,]{
-    &J_\bot(\wrX) = \emptyset \wedge \exists n : A\sub{n}(\wrX) \subseteq J_\top(\wrX) \\
-    &\len{J_\top(\wrX)} > \twothirds\len{\activeset}
-  }\end{aligned}$$
+Note that the guarantors of a report are expected to follow the same procedure as all other validators, but having already attested to the report's validity in the guarantee may reasonably skip fetching and evaluation and immediately issue a positive judgment.
+
+We now formalize the *audited* condition for a work-report $\wrX$ as $U(\wrX)$: $$U(\wrX) \Leftrightarrow \begin{cases}
+    E(\wrX) &\when \wrX \in \mathbf{a}\\
+    L(\wrX)_u &\otherwise
+  \end{cases}$$
 
 Our block $\block$ may be considered audited, a condition denoted $\isaudited$, when all the work-reports which were made available are considered audited. Formally: $$\begin{aligned}
   \isaudited &\Leftrightarrow \forall \wrX \in \justbecameavailable : U(\wrX)\end{aligned}$$
 
-For any block we must judge it to be audited (i.e. $\isaudited = \top$) before we vote for the block to be finalized in [Grandpa]{.smallcaps}. See section [\[sec:grandpa\]](#sec:grandpa){reference-type="ref" reference="sec:grandpa"} for more information here.
+For any block we must judge it to be audited (i.e. $\isaudited = \top$) before we vote for the block to be finalized in [Grandpa]{.smallcaps}. See section [\[sec:grandpa\]](#sec:grandpa){reference-type="ref" reference="sec:grandpa"} for more information here. Note that a block may be finalized without us considering it to be audited (i.e. $\isaudited = \bot$). In this case, we may terminate the auditing process without waiting for $\isaudited = \top$. We must however complete evaluation of all announced or disputed reports and publish corresponding judgments (announced reports meaning those for which we have published an announcement, and disputed reports meaning those for which we have received a negative judgment from another validator).
 
 Furthermore, we pointedly disregard chains which include the accumulation of a report which we know at least $\onethird$ of validators judge as being invalid. Any chains including such a block are not eligible for authoring on. The *best block*, i.e. that on which we build new blocks, is defined as the chain with the most regular Safrole blocks which does *not* contain any such disregarded block. Implementation-wise, this may require reversion to an earlier head or alternative fork.
 
@@ -2707,13 +2755,13 @@ Interestingly, we expect neither model to be bottlenecked in computation, meanin
 
 The [tps]{.smallcaps} metric does not lend itself well to measuring distributed systems' computational performance, so we now turn to another slightly more compute-focussed benchmark: the [evm]{.smallcaps}. The basic *YP* Ethereum network, now approaching a decade old, is probably the best known example of general purpose decentralized computation and makes for a reasonable yardstick. It is able to sustain a computation and [i/o]{.smallcaps} rate of 1.25M gas/sec, with a peak throughput of twice that. The [evm]{.smallcaps} gas metric was designed to be a time-proportional metric for predicting and constraining program execution. Attempting to determine a concrete comparison to [pvm]{.smallcaps} throughput is non-trivial and necessarily opinionated owing to the disparity between the two platforms, including word size, endianness, stack/register architecture and memory model. However, we will attempt to determine a reasonable range of values.
 
-[Evm]{.smallcaps} gas does not directly translate into native execution as it also combines state reads and writes as well as transaction input data, implying it is able to process some combination of up to 595 storage reads, 57 storage writes and 1.25M computation-gas as well as 78[kb]{.smallcaps} input data in each second, trading one against the other.[^14] We cannot find any analysis of the typical breakdown between storage [i/o]{.smallcaps} and pure computation, so to make a very conservative estimate, we assume it does all four. In reality, we would expect it to be able to do on average of each.
+[Evm]{.smallcaps} gas does not directly translate into native execution as it also combines state reads and writes as well as transaction input data, implying it is able to process some combination of up to 595 storage reads, 57 storage writes and 1.25M computation-gas as well as 78[kb]{.smallcaps} input data in each second, trading one against the other.[^15] We cannot find any analysis of the typical breakdown between storage [i/o]{.smallcaps} and pure computation, so to make a very conservative estimate, we assume it does all four. In reality, we would expect it to be able to do on average of each.
 
-Our experiments[^15] show that on modern, high-end consumer hardware with a high-quality [evm]{.smallcaps} implementation, we can expect somewhere between 100 and 500 gas/µs in throughput on pure-compute workloads (we specifically utilized Odd-Product, Triangle-Number and several implementations of the Fibonacci calculation). To make a conservative comparison to [pvm]{.smallcaps}, we propose transpilation of the [evm]{.smallcaps} code into [pvm]{.smallcaps} code and then re-execution of it under the Polka[vm]{.smallcaps} prototype.[^16]
+Our experiments[^16] show that on modern, high-end consumer hardware with a high-quality [evm]{.smallcaps} implementation, we can expect somewhere between 100 and 500 gas/µs in throughput on pure-compute workloads (we specifically utilized Odd-Product, Triangle-Number and several implementations of the Fibonacci calculation). To make a conservative comparison to [pvm]{.smallcaps}, we propose transpilation of the [evm]{.smallcaps} code into [pvm]{.smallcaps} code and then re-execution of it under the Polka[vm]{.smallcaps} prototype.[^17]
 
-To help estimate a reasonable lower-bound of [evm]{.smallcaps} gas/µs, e.g. for workloads which are more memory and [i/o]{.smallcaps} intensive, we look toward real-world permissionless deployments of the [evm]{.smallcaps} and see that the Moonbeam network, after correcting for the slowdown of executing within the recompiled WebAssembly platform on the somewhat conservative Polkadot hardware platform, implies a throughput of around 100 gas/µs. We therefore assert that in terms of computation, 1µs approximates to around 100-500 [evm]{.smallcaps} gas on modern high-end consumer hardware.[^17]
+To help estimate a reasonable lower-bound of [evm]{.smallcaps} gas/µs, e.g. for workloads which are more memory and [i/o]{.smallcaps} intensive, we look toward real-world permissionless deployments of the [evm]{.smallcaps} and see that the Moonbeam network, after correcting for the slowdown of executing within the recompiled WebAssembly platform on the somewhat conservative Polkadot hardware platform, implies a throughput of around 100 gas/µs. We therefore assert that in terms of computation, 1µs approximates to around 100-500 [evm]{.smallcaps} gas on modern high-end consumer hardware.[^18]
 
-Benchmarking and regression tests show that the prototype [pvm]{.smallcaps} engine has a fixed preprocessing overhead of around 5ns/byte of program code and, for arithmetic-heavy tasks at least, a marginal factor of 1.6-2% compared to [evm]{.smallcaps} execution, implying an asymptotic speedup of around 50-60x. For machine code 1[mb]{.smallcaps} in size expected to take of the order of a second to compute, the compilation cost becomes only 0.5% of the overall time. [^18] For code not inherently suited to the 256-bit [evm]{.smallcaps} [isa]{.smallcaps}, we would expect substantially improved relative execution times on [pvm]{.smallcaps}, though more work must be done in order to gain confidence that these speed-ups are broadly applicable.
+Benchmarking and regression tests show that the prototype [pvm]{.smallcaps} engine has a fixed preprocessing overhead of around 5ns/byte of program code and, for arithmetic-heavy tasks at least, a marginal factor of 1.6-2% compared to [evm]{.smallcaps} execution, implying an asymptotic speedup of around 50-60x. For machine code 1[mb]{.smallcaps} in size expected to take of the order of a second to compute, the compilation cost becomes only 0.5% of the overall time. [^19] For code not inherently suited to the 256-bit [evm]{.smallcaps} [isa]{.smallcaps}, we would expect substantially improved relative execution times on [pvm]{.smallcaps}, though more work must be done in order to gain confidence that these speed-ups are broadly applicable.
 
 If we allow for preprocessing to take up to the same component within execution as the marginal cost (owing to, for example, an extremely large but short-running program) and for the [pvm]{.smallcaps} metering to imply a safety overhead of 2x to execution speeds, then we can expect a JAM core to be able to process the equivalent of around 1,500 [evm]{.smallcaps} gas/µs. Owing to the crudeness of our analysis we might reasonably predict it to be somewhere within a factor of three either way---i.e. 500-5,000 [evm]{.smallcaps} gas/µs.
 
@@ -2977,7 +3025,7 @@ Similarly, conditional jumps are valid if and only if both branches point to the
     \tup{\blacktriangleright, b} &\otherwise
   \end{cases}$$
 
-Jumps whose next instruction is dynamically computed must use an address which may be indexed into the jump-table $\mathbf{j}$. Through a quirk of tooling[^19], we define the dynamic address required by the instructions as the jump table index incremented by one and then multiplied by our jump alignment factor $\Cpvmdynaddralign = 2$.
+Jumps whose next instruction is dynamically computed must use an address which may be indexed into the jump-table $\mathbf{j}$. Through a quirk of tooling[^20], we define the dynamic address required by the instructions as the jump table index incremented by one and then multiplied by our jump alignment factor $\Cpvmdynaddralign = 2$.
 
 As with other irregular alterations to the program counter, target code index must be the start of a basic block or else a panic occurs. Formally: $$\label{eq:jumptablealignment}
   \token{djump}(a) \implies \tup{\varepsilon, \imath'} = \begin{cases}
@@ -5018,7 +5066,7 @@ Thus, conveniently, fixed length octet sequences (e.g. hashes $\hash$ and its va
 
 When we have sets of heterogeneous items such as a union of different kinds of tuples or sequences of different length, we require a discriminator to determine the nature of the encoded item for successful deserialization. Discriminators are encoded as a natural and are encoded immediately prior to the item.
 
-We generally use a *length discriminator* when serializing sequence terms which have variable length (e.g. general blobs $\blob$ or unbound numeric sequences $\sequence{\N}$) (though this is omitted in the case of fixed-length terms such as hashes $\hash$).[^20] In this case, we simply prefix the term its length prior to encoding. Thus, for some term $y \in \tup{x \in \blob, \dots}$, we would generally define its serialized form to be $\encode{\len{x}}\concat\encode{x}\concat\dots$. To avoid repetition of the term in such cases, we define the notation $\var{x}$ to mean that the term of value $x$ is variable in size and requires a length discriminator. Formally: $$\var{x} \equiv \tup{\len{x}, x}\text{ thus }\encode{\var{x}} \equiv \encode{\len{x}}\concat\encode{x}$$
+We generally use a *length discriminator* when serializing sequence terms which have variable length (e.g. general blobs $\blob$ or unbound numeric sequences $\sequence{\N}$) (though this is omitted in the case of fixed-length terms such as hashes $\hash$).[^21] In this case, we simply prefix the term its length prior to encoding. Thus, for some term $y \in \tup{x \in \blob, \dots}$, we would generally define its serialized form to be $\encode{\len{x}}\concat\encode{x}\concat\dots$. To avoid repetition of the term in such cases, we define the notation $\var{x}$ to mean that the term of value $x$ is variable in size and requires a length discriminator. Formally: $$\var{x} \equiv \tup{\len{x}, x}\text{ thus }\encode{\var{x}} \equiv \encode{\len{x}}\concat\encode{x}$$
 
 We also define a convenient discriminator operator $\maybe{x}$ specifically for terms defined by some serializable set in union with $\none$ (generally denoted for some set $S$ as $\optional{S}$): $$\begin{aligned}
   \maybe{x} \equiv \begin{cases}
@@ -5874,7 +5922,7 @@ $\workpackage$
 
 $\workreport$
 
-:   The set of work-$\mathbb{R}$eports. See equation [\[eq:workreport\]](#eq:workreport){reference-type="ref" reference="eq:workreport"}. *Note used for the set of real numbers.*
+:   The set of work-$\mathbb{R}$eports. See equation [\[eq:workreport\]](#eq:workreport){reference-type="ref" reference="eq:workreport"}. *Not used for the set of real numbers.*
 
 $\partialstate$
 
@@ -6480,9 +6528,13 @@ $\imath$
 
 ### I.4.4 Constants {#constants}
 
-$\Ctrancheseconds = 8$
+$\Cnoshowseconds = 20$
 
-:   The period, in seconds, between audit tranches. See section [17.3](#sec:auditselection){reference-type="ref" reference="sec:auditselection"}.
+:   The period, in seconds, between receiving an announcement of intent to audit a report and assessing the signer of the announcement as a "no-show". See section [17.3](#sec:auditselection){reference-type="ref" reference="sec:auditselection"}.
+
+$\Cmintrancheageseconds = 2$
+
+:   The minimum age of a tranche, in seconds, before it can be considered empty (no announcements received) or satisfied (all announcements matched by judgments). See section [17.3](#sec:auditselection){reference-type="ref" reference="sec:auditselection"}.
 
 $\Citemdeposit = 10$
 
@@ -6507,10 +6559,6 @@ $\Cexpungeperiod = 19,200$
 $\Cepochlen = 600$
 
 :   The length of an epoch in timeslots. See section [4.8](#sec:epochsandslots){reference-type="ref" reference="sec:epochsandslots"}.
-
-$\Cauditbiasfactor = 2$
-
-:   The audit bias factor, the expected number of additional validators who will audit a work-report in the following tranche for each no-show in the previous. See equation [\[eq:latertranches\]](#eq:latertranches){reference-type="ref" reference="eq:latertranches"}.
 
 $\Creportaccgas = 47,000,000$
 
@@ -6966,10 +7014,6 @@ $\Xguarantee = \token{\$jam\_guarantee}$
 
 :   *Ed25519* Guarantee statements. See equation [\[eq:guarantorsig\]](#eq:guarantorsig){reference-type="ref" reference="eq:guarantorsig"}.
 
-$\Xannounce = \token{\$jam\_announce}$
-
-:   *Ed25519* Audit announcement statements. See equation [\[eq:announcement\]](#eq:announcement){reference-type="ref" reference="eq:announcement"}.
-
 $\Xticket = \token{\$jam\_ticket\_seal}$
 
 :   *Bandersnatch Ring[vrf]{.smallcaps}* Ticket generation and regular block seal. See equation [\[eq:ticketconditiontrue\]](#eq:ticketconditiontrue){reference-type="ref" reference="eq:ticketconditiontrue"}.
@@ -7012,16 +7056,18 @@ $\Xinvalid = \token{\$jam\_invalid}$
 
 [^13]: With one exception: provided preimages are not discarded
 
-[^14]: The latest "proto-danksharding" changes allow it to accept 87.3[kb]{.smallcaps}/s in committed-to data though this is not directly available within state, so we exclude it from this illustration, though including it with the input data would change the results little.
+[^14]: The work-report selection depends on observed messages from other validators and the time elapsed since various events. It is deterministic in the sense that given a block and these inputs, the selection is precisely defined.
 
-[^15]: This is detailed at [{https://hackmd.io/@XXX9CM1uSSCWVNFRYaSB5g/HJarTUhJA}]({https://hackmd.io/@XXX9CM1uSSCWVNFRYaSB5g/HJarTUhJA}){.uri} and intended to be updated as we get more information.
+[^15]: The latest "proto-danksharding" changes allow it to accept 87.3[kb]{.smallcaps}/s in committed-to data though this is not directly available within state, so we exclude it from this illustration, though including it with the input data would change the results little.
 
-[^16]: It is conservative since we don't take into account that the source code was originally compiled into [evm]{.smallcaps} code and thus the [pvm]{.smallcaps} machine code will replicate architectural artifacts and thus is very likely to be pessimistic. As an example, all arithmetic operations in [evm]{.smallcaps} are 256-bit and 64-bit native [pvm]{.smallcaps} is being forced to honor this even if the source code only actually required 64-bit values.
+[^16]: This is detailed at [{https://hackmd.io/@XXX9CM1uSSCWVNFRYaSB5g/HJarTUhJA}]({https://hackmd.io/@XXX9CM1uSSCWVNFRYaSB5g/HJarTUhJA}){.uri} and intended to be updated as we get more information.
 
-[^17]: We speculate that the substantial range could possibly be caused in part by the major architectural differences between the [evm]{.smallcaps} [isa]{.smallcaps} and typical modern hardware.
+[^17]: It is conservative since we don't take into account that the source code was originally compiled into [evm]{.smallcaps} code and thus the [pvm]{.smallcaps} machine code will replicate architectural artifacts and thus is very likely to be pessimistic. As an example, all arithmetic operations in [evm]{.smallcaps} are 256-bit and 64-bit native [pvm]{.smallcaps} is being forced to honor this even if the source code only actually required 64-bit values.
 
-[^18]: As an example, our odd-product benchmark, a very much pure-compute arithmetic task, execution takes 58s on [evm]{.smallcaps}, and 1.04s within our [pvm]{.smallcaps} prototype, including all preprocessing.
+[^18]: We speculate that the substantial range could possibly be caused in part by the major architectural differences between the [evm]{.smallcaps} [isa]{.smallcaps} and typical modern hardware.
 
-[^19]: The popular code generation backend [llvm]{.smallcaps} requires and assumes in its code generation that dynamically computed jump destinations always have a certain memory alignment. Since at present we depend on this for our tooling, we must acquiesce to its assumptions.
+[^19]: As an example, our odd-product benchmark, a very much pure-compute arithmetic task, execution takes 58s on [evm]{.smallcaps}, and 1.04s within our [pvm]{.smallcaps} prototype, including all preprocessing.
 
-[^20]: Note that since specific values may belong to both sets which would need a discriminator and those that would not then we are sadly unable to introduce a function capable of serializing corresponding to the *term*'s limitation. A more sophisticated formalism than basic set-theory would be needed, capable of taking into account not simply the value but the term from which or to which it belongs in order to do this succinctly.
+[^20]: The popular code generation backend [llvm]{.smallcaps} requires and assumes in its code generation that dynamically computed jump destinations always have a certain memory alignment. Since at present we depend on this for our tooling, we must acquiesce to its assumptions.
+
+[^21]: Note that since specific values may belong to both sets which would need a discriminator and those that would not then we are sadly unable to introduce a function capable of serializing corresponding to the *term*'s limitation. A more sophisticated formalism than basic set-theory would be needed, capable of taking into account not simply the value but the term from which or to which it belongs in order to do this succinctly.
